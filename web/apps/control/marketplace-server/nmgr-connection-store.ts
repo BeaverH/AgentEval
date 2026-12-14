@@ -103,12 +103,20 @@ export class ConnectionStore {
         Buffer.from(value.nonce, "base64"),
       );
       decipher.setAuthTag(Buffer.from(value.tag, "base64"));
+      // A newer build may have saved extra settings (for example the deferred
+      // Magpie gateway). Keep the fields this build understands so a rollback
+      // does not lose the whole saved connection.
+      const stored = JSON.parse(
+        Buffer.concat([
+          decipher.update(Buffer.from(value.data, "base64")),
+          decipher.final(),
+        ]).toString("utf8"),
+      );
       return connectionSettingsSchema.parse(
-        JSON.parse(
-          Buffer.concat([
-            decipher.update(Buffer.from(value.data, "base64")),
-            decipher.final(),
-          ]).toString("utf8"),
+        Object.fromEntries(
+          Object.entries(stored).filter(([key]) =>
+            Object.hasOwn(connectionSettingsSchema.shape, key),
+          ),
         ),
       );
     } catch {
