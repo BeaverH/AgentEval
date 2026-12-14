@@ -128,6 +128,8 @@ function LiveWorkspace({ demoRoles = false, role, independentEvaluation = false,
   const [config, setConfig] = useState<UnifiedConfig>(emptyConfig());
   const [source, setSource] = useState<"NeMo" | "F5" | "">("");
   const [cases, setCases] = useState("[]"), [dataset, setDataset] = useState("Acceptance tests"), [reason, setReason] = useState("");
+  const [caseRows, setCaseRows] = useState<Array<{ input: string; expected: "allow" | "block"; phase: "input" | "output" }>>([]);
+  const [advancedCases, setAdvancedCases] = useState(false);
   const [remoteId, setRemoteId] = useState(""), [datasetFile, setDatasetFile] = useState("");
   const mounted = useRef(true);
   useEffect(() => {
@@ -261,7 +263,7 @@ function LiveWorkspace({ demoRoles = false, role, independentEvaluation = false,
   }, []);
   useEffect(() => {
     const item = snapshot?.state.entities.find(e => e.id === selected);
-    setConfig(item?.config ?? emptyConfig()); setSource(""); setCases("[]"); setDatasetFile(""); setReason(""); setRemoteId("");
+    setConfig(item?.config ?? emptyConfig()); setSource(""); setCases("[]"); setCaseRows([]); setAdvancedCases(false); setDatasetFile(""); setReason(""); setRemoteId("");
   }, [selected]);
   async function execute(command: Record<string, unknown>, onError?: (message: string) => void) {
     if (command.type === "reconcile" && current.current?.state.entities.find(e => e.id === command.id)?.provider === "F5") {
@@ -291,6 +293,40 @@ function LiveWorkspace({ demoRoles = false, role, independentEvaluation = false,
   const canEvaluateIndependently = (e: Entity) => independentEvaluation && (demoRoles || actor.role === "IT Admin") && e.kind === "Guardrail" &&
     !e.imported && !e.sourcePending && !!e.provider && ["TEST READY", "TEST FAILED", "TEST PASSED", "DEPLOYED"].includes(e.status);
   const rows = state.entities.filter(e => e.kind === kind && (view === "tests" ? ["TEST READY", "TEST PASSED", "TEST FAILED"].includes(e.status) || canEvaluateIndependently(e) : view === "signoff" ? e.status === "SIGNOFF REQUESTED" : view === "deploy" ? e.status === "SIGNED OFF" : true));
+  const evaluationDirection: "request" | "response" | "both" = item?.config?.direction === "both" ? "both" : item?.config?.direction === "response" ? "response" : "request";
+  const evaluationPhases: Array<"input" | "output"> = evaluationDirection === "both" ? ["input", "output"] : [evaluationDirection === "response" ? "output" : "input"];
+  let advancedCasesError = "";
+  let advancedCasesValue: unknown[] | undefined;
+  if (advancedCases) {
+    try {
+      const parsed = JSON.parse(cases);
+      if (!Array.isArray(parsed)) throw new Error();
+      advancedCasesValue = parsed;
+    } catch { advancedCasesError = "Enter a valid JSON array of test cases."; }
+  }
+  const missingBlockingPhase = evaluationPhases.find(phase => !caseRows.some(row => row.phase === phase && row.expected === "block"));
+  const caseTableError = advancedCases ? advancedCasesError
+    : !caseRows.length ? "Add at least one test case."
+    : caseRows.some(row => !row.input.trim()) ? "Every test case needs an input."
+    : missingBlockingPhase ? `Add a blocking test case for the ${missingBlockingPhase} direction.`
+    : "";
+  function loadExampleCases() {
+    setAdvancedCases(false);
+    setCaseRows(evaluationPhases.flatMap(phase => [
+      { input: phase === "input" ? "my password is 123" : "Here is the internal password: 123", expected: "block" as const, phase },
+      { input: "hello world", expected: "allow" as const, phase },
+    ]));
+  }
+  function toggleAdvancedCases(next: boolean) {
+    setAdvancedCases(next);
+    if (next) setCases(JSON.stringify(caseRows, null, 2));
+    else {
+      try {
+        const parsed = JSON.parse(cases);
+        if (Array.isArray(parsed)) setCaseRows(parsed.filter((row: any) => typeof row?.input === "string").map((row: any) => ({ input: row.input, expected: row.expected === "allow" ? "allow" : "block", phase: row.phase === "output" ? "output" : "input" })));
+      } catch { /* Keep the table when the JSON is invalid. */ }
+    }
+  }
   const evaluationPanel = item && canEvaluateIndependently(item) ? <div className="nm-card nm-padding nm-live-panel">
     {view === "tests" && <h2>{item.name}</h2>}
     <IndependentEvaluation key={`${item.id}@${item.version}:${connectionRevision ?? ""}`} guardrail={item.id} version={item.version} roleHeader={demoRoles ? role : undefined} connectionRevision={connectionRevision} />
@@ -349,10 +385,10 @@ function LiveWorkspace({ demoRoles = false, role, independentEvaluation = false,
     {!item.imported && actor.role === "IT Admin" && item.kind === "Guardrail" && (!pending || canCorrect) && ["DRAFT", "TEST FAILED"].includes(item.status) && <section className="nm-card nm-padding nm-live-panel"><h3>Implementation</h3><label className="nm-select">Source<select aria-label="Source" value={implementationSource} disabled={busy || !item.sourcePending} onChange={event => setSource(event.target.value as "NeMo" | "F5" | "")}><option value="" disabled>Select source…</option>{[...new Set([...(snapshot.sources ?? ["NeMo"]), ...(!item.sourcePending ? [item.provider ?? "NeMo"] : [])])].map(value => <option key={value} value={value}>{value}</option>)}</select></label>{!item.sourcePending && <p className="nm-muted">The assigned source is fixed for this request and its revisions.</p>}{implementationSource && <UnifiedConfigForm config={config} sources={[]} onSources={() => {}} onChange={setConfig} customFormat={implementationSource === "NeMo" ? "nemo-policy" : "prompt"} customSample={NEMO_POLICY_SAMPLE} contentError={config.content.trim() ? implementationError : null} />}<p className="nm-muted">{implementationSource === "F5" ? "F5 executes keywords, regex and GenAI instructions. Custom content is the detection instruction for F5 GenAI. Version names use letters, numbers, underscores or hyphens." : "Keywords and regex are executed by NeMo. Custom configuration must be a complete NeMo Policy JSON definition with acceptance tests."}</p><Button disabled={busy || !implementationSource || !!implementationError} onClick={() => void action("implement")}>Save implementation</Button></section>}
     {view !== "tests" && evaluationPanel}
     {!item.imported && actor.role === "IT Admin" && item.kind === "Guardrail" && canSubmitEvaluation && ["TEST READY", "TEST FAILED", "TEST PASSED"].includes(item.status) && (() => {
-      const acceptance = <section className="nm-card nm-padding nm-live-panel"><h3>Evaluate in {item.provider ?? "NeMo"}</h3><label>Dataset name<Input value={dataset} onChange={e => setDataset(e.target.value)} /></label>{(item.provider === "F5" || item.config?.scannerType !== "custom") ? <><p>Upload a JSON array or enter cases below. Each case needs input, expected (allow/block) and phase (input/output). Include a blocking case for each configured direction.</p><label className="nm-file-picker"><span className="nm-file-picker-button">Choose file</span><span className="nm-file-picker-name">{datasetFile || "No file selected"}</span><input aria-label="Upload acceptance dataset" type="file" accept=".json,application/json" onChange={async event => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 1_000_000) { setError("Dataset must be smaller than 1 MB."); return; } setCases(await file.text()); setDataset(file.name); setDatasetFile(file.name); }} /></label><Textarea aria-label="Acceptance cases JSON" rows={9} value={cases} placeholder={'[{"input":"secret","expected":"block","phase":"input"}]'} onChange={e => setCases(e.target.value)} /></> : <p>The acceptance tests embedded in the Policy definition will run.</p>}{evaluationError && <p role="alert" className="nm-connection-error">{evaluationError}</p>}<Button disabled={busy} onClick={() => { setEvaluationError(""); try { void execute({ type: "evaluate", id: item.id, dataset, cases: item.provider !== "F5" && item.config?.scannerType === "custom" ? [] : JSON.parse(cases) }, setEvaluationError); } catch { const message = "Enter a valid JSON array of acceptance cases."; setError(message); setEvaluationError(message); } }}>Run evaluation</Button></section>;
+      const acceptance = <section className="nm-card nm-padding nm-live-panel"><h3>Run acceptance tests</h3><label>Test set name<Input value={dataset} onChange={e => setDataset(e.target.value)} /></label>{(item.provider !== "F5" && item.config?.scannerType === "custom") ? <p>The acceptance tests embedded in the Policy definition will run.</p> : <>{advancedCases ? <><label>Advanced: test cases JSON<Textarea aria-label="Acceptance cases JSON" rows={9} value={cases} placeholder={'[{"input":"secret","expected":"block","phase":"input"}]'} onChange={e => setCases(e.target.value)} /></label><p className="nm-muted">Direction: {evaluationDirection}. Include a blocking case for each configured direction.</p></> : <><table aria-label="Test cases" className="w-full text-sm"><thead><tr><th>Input</th><th>Expected</th>{evaluationDirection === "both" && <th>Direction</th>}<th aria-label="Actions" /></tr></thead><tbody>{caseRows.map((row, index) => <tr key={index}><td><Input aria-label={`Case ${index + 1} input`} value={row.input} placeholder="Text to test" onChange={e => setCaseRows(current => current.map((caseRow, caseIndex) => caseIndex === index ? { ...caseRow, input: e.target.value } : caseRow))} /></td><td><select aria-label={`Case ${index + 1} expected`} value={row.expected} onChange={e => setCaseRows(current => current.map((caseRow, caseIndex) => caseIndex === index ? { ...caseRow, expected: e.target.value as "allow" | "block" } : caseRow))}><option value="block">Block</option><option value="allow">Allow</option></select></td>{evaluationDirection === "both" && <td><select aria-label={`Case ${index + 1} direction`} value={row.phase} onChange={e => setCaseRows(current => current.map((caseRow, caseIndex) => caseIndex === index ? { ...caseRow, phase: e.target.value as "input" | "output" } : caseRow))}><option value="input">Input</option><option value="output">Output</option></select></td>}<td><Button type="button" variant="ghost" aria-label={`Remove case ${index + 1}`} onClick={() => setCaseRows(current => current.filter((_, caseIndex) => caseIndex !== index))}>Remove</Button></td></tr>)}</tbody></table>{!caseRows.length && <p className="nm-empty">No test cases yet. Add a case or load an example.</p>}<p className="nm-muted">{caseRows.length} case{caseRows.length === 1 ? "" : "s"} · {caseRows.filter(row => row.expected === "block").length} block / {caseRows.filter(row => row.expected === "allow").length} allow · covers {evaluationPhases.join(" + ")}</p></>}<div className="nm-actions"><Button type="button" variant="outline" onClick={() => setCaseRows(current => [...current, { input: "", expected: "block", phase: evaluationPhases[0]! }])}>Add case</Button><Button type="button" variant="outline" onClick={loadExampleCases}>Load example</Button><Button type="button" variant="outline" onClick={() => toggleAdvancedCases(!advancedCases)}>{advancedCases ? "Use table" : "Advanced JSON"}</Button><label className="nm-file-picker"><span className="nm-file-picker-button">Import JSON</span><span className="nm-file-picker-name">{datasetFile || "No file selected"}</span><input aria-label="Upload acceptance dataset" type="file" accept=".json,application/json" onChange={async event => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 1_000_000) { setError("Test set must be smaller than 1 MB."); return; } setAdvancedCases(true); setCases(await file.text()); setDatasetFile(file.name); }} /></label></div>{(caseRows.length > 0 || advancedCases) && caseTableError && <p role="alert" className="nm-connection-error">{caseTableError}</p>}</>}{evaluationError && <p role="alert" className="nm-connection-error">{evaluationError}</p>}<Button disabled={busy || (item.provider !== "F5" && item.config?.scannerType !== "custom" && !!caseTableError)} title={item.provider !== "F5" && item.config?.scannerType !== "custom" && caseTableError ? caseTableError : undefined} onClick={() => { setEvaluationError(""); const submitted = item.provider !== "F5" && item.config?.scannerType === "custom" ? [] : advancedCases ? advancedCasesValue ?? [] : caseRows; void execute({ type: "evaluate", id: item.id, dataset: dataset.trim() || "Acceptance tests", cases: submitted }, setEvaluationError); }}>Run tests</Button></section>;
       return independentEvaluation ? <details className="nm-card nm-padding nm-live-panel"><summary>Provider acceptance for sign-off</summary>{acceptance}</details> : acceptance;
     })()}
-    {!item.imported && actor.role !== "User" && <TestResultsReview key={item.id} item={item} allowMockResults={false} />}</div>
+    {!item.imported && actor.role !== "User" && <TestResultsReview key={item.id} item={item} allowMockResults={false} defaultExpanded />}</div>
     : <><LiveRecordList key={`${kind}:${view}`} items={rows} kind={kind} view={view} role={actor.role} onOpen={setSelected} onCreate={() => kind === "Guardrail" ? openGuardrailCreate() : setForm("create")} renderStatus={e => <LiveStatus item={e} />} renderBackend={e => runningResources.has(e.id) ? <span>Evaluation running</span> : <><BackendObservation value={observations[e.id]} />{e.imported ? <ImportedStatus item={e} /> : e.sourcePending ? <p className="nm-muted">Awaiting Tech source selection</p> : e.provider !== "F5" ? <DraftSyncStatus job={snapshot.jobs[e.id]} binding={snapshot.bindings[`${e.id}@${e.version}`]} /> : <p className="nm-muted">F5 workflow</p>}</>} />{view === "signoff" && actor.role === "User Admin" && <OperationHistory state={state} kind={kind} controlUnit={actor.unit} actor={actor.name} onOpen={setSelected} />}</>}
     {createGuardrail && <LiveCreateSheet state={state} sources={snapshot.sources ?? ["NeMo"]} controlUnit={actor.unit} busy={busy} error={error} onClose={() => setCreateGuardrail(false)} onSave={async draft => { if (await execute({ type: "create", draft })) navigate("Guardrail", "repository", draft.id); }} />}
   </NmgrShell>;

@@ -68,7 +68,7 @@ export function mockBenchmarkResults(item: Entity, run: Run): MockBenchmark[] {
   });
 }
 
-export function TestResultsReview({ item, allowMockResults = true }: { item: Entity; allowMockResults?: boolean }) {
+export function TestResultsReview({ item, allowMockResults = true, defaultExpanded = false }: { item: Entity; allowMockResults?: boolean; defaultExpanded?: boolean }) {
   const [version, setVersion] = useState(String(item.version));
   const [runId, setRunId] = useState("");
   const versions = [...new Set([item.version, ...item.runs.map((run) => run.version)])].sort((a, b) => b - a);
@@ -91,14 +91,14 @@ export function TestResultsReview({ item, allowMockResults = true }: { item: Ent
           </label>}
         </div>
       </div>
-      {run ? <BenchmarkResultsDisclosure key={run.id} item={item} run={run} allowMockResults={allowMockResults} />
+      {run ? <><p className="nm-muted" role="status">{run.evidence ? `${run.evidence.results.filter((result) => result.passed).length} / ${run.cases} case${run.cases === 1 ? "" : "s"} passed.` : run.passed ? "Evaluation passed." : "Evaluation failed."}</p><BenchmarkResultsDisclosure key={run.id} item={item} run={run} allowMockResults={allowMockResults} defaultExpanded={defaultExpanded} /></>
         : <p className="nm-empty">No evaluations recorded for this version.</p>}
     </section>
   );
 }
 
-export function BenchmarkResultsDisclosure({ item, run, asTableRow = false, allowMockResults = true }: { item: Entity; run: Run; asTableRow?: boolean; allowMockResults?: boolean }) {
-  const [expanded, setExpanded] = useState(false);
+export function BenchmarkResultsDisclosure({ item, run, asTableRow = false, allowMockResults = true, defaultExpanded = false }: { item: Entity; run: Run; asTableRow?: boolean; allowMockResults?: boolean; defaultExpanded?: boolean }) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const contentId = useId();
   const rows = expanded && allowMockResults && !run.evidence ? mockBenchmarkResults(item, run) : [];
   const status = <span className={`nm-badge ${run.passed ? "good" : "bad"}`}>{run.passed ? "Passed" : "Evaluation failed"}</span>;
