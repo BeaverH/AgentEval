@@ -146,3 +146,18 @@ describe("V2 authoritative workflow", () => {
     expect(writes).toBe(1);
   });
 });
+
+describe("sign-off approver selection", () => {
+  it("stores the approver chosen at creation", async () => {
+    const f = fixture();
+    await command(f, user, { type: "create", draft: { ...draft, approver: "Feng ZONG" } });
+    const snapshot = await f.service.snapshot(user);
+    expect(snapshot.state.entities[0]!.approver).toBe("Feng ZONG");
+  });
+  it("falls back to the Control Unit Approver label when no approver is supplied", async () => {
+    const f = fixture();
+    await command(f, user, { type: "create", draft });
+    const snapshot = await f.service.snapshot(user);
+    expect(snapshot.state.entities[0]!.approver).toBe("Control Unit Approver");
+  });
+});

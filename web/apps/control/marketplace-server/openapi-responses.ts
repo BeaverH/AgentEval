@@ -51,7 +51,7 @@ export const responseSchemas = {
     guardrailId: text, draftRevision: integer, version: text, publishedRefs: map(ref("PolicyBinding")), released: bool }, []),
   Job: obj({ id: text, resourceId: text, evaluationId: text, actor: text, phase: text, status: choice("pending", "failed", "uncertain", "done"), started: text, purpose: { type: "string", const: "draft-sync" },
     traceId: text, expectedRevision: integer, inflight: bool, message: text, runId: text, dataset: text, canCorrect: bool, canResume: bool }, ["actor", "phase", "status", "started", "canResume"]),
-  Workspace: obj({ revision: integer, actor: ref("Actor"), sources: list(provider), sourceErrors: map(obj({ code: text, component: choice("f5"), message: text, requestId: text, settings: strings, details: ref("ErrorDetails") }, ["code", "component", "message", "requestId", "settings"])), accessMode: choice("demo", "authenticated", "local"),
+  Workspace: obj({ revision: integer, actor: ref("Actor"), sources: list(provider), sourceErrors: map(obj({ code: text, component: choice("f5"), message: text, requestId: text, settings: strings, details: ref("ErrorDetails") }, ["code", "component", "message", "requestId", "settings"])), accessMode: choice("demo", "authenticated", "local"), approvers: strings,
     state: obj({ entities: list(ref("Entity")), audit: list(ref("AuditEntry")) }), jobs: map(ref("Job")), evaluationJobs: map(ref("ResourceJob")), acceptedEvaluation: text,
     bindings: { ...map(ref("Binding")), description: "Keys are resourceId@businessVersion. Remote Policy/Guardrail versions are strings and must not be confused with the local integer business revision." },
   }, ["revision", "actor", "sources", "state", "jobs", "bindings"]),

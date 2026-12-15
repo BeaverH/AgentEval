@@ -541,6 +541,8 @@ it("blocks advanced JSON cases that miss a configured direction", async () => {
   serveWorkspace([guardrail], "IT Admin");
   render(<NmgrMode />);
   fireEvent.click(await screen.findByRole("button", { name: "Advanced JSON" }));
+  expect(screen.queryByRole("button", { name: "Add case" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Load example" })).toBeNull();
   const cases = await screen.findByRole("textbox", { name: "Acceptance cases JSON" });
   fireEvent.change(cases, { target: { value: JSON.stringify([{ input: "Medical record", expected: "block", phase: "input" }]) } });
   expect(screen.getByRole("button", { name: "Run tests" }).hasAttribute("disabled")).toBe(true);
@@ -563,6 +565,8 @@ it("blocks advanced JSON cases outside a single configured direction", async () 
   serveWorkspace([guardrail], "IT Admin");
   render(<NmgrMode />);
   fireEvent.click(await screen.findByRole("button", { name: "Advanced JSON" }));
+  expect(screen.queryByRole("button", { name: "Add case" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Load example" })).toBeNull();
   const cases = await screen.findByRole("textbox", { name: "Acceptance cases JSON" });
   fireEvent.change(cases, { target: { value: JSON.stringify([{ input: "my password", expected: "block", phase: "output" }]) } });
   expect(screen.getByRole("button", { name: "Run tests" }).hasAttribute("disabled")).toBe(true);

@@ -237,7 +237,7 @@ export class NmgrService {
             const guard = doc.state.entities.find(g => g.id === ref)!;
             if (guard.sourcePending || (guard.provider ?? "NeMo") !== provider) fail(422, "Profile bindings must use the same Tech-assigned source provider.");
           }
-          const item: Entity = { ...cmd.draft, provider, sourcePending, ...(provider === "F5" ? { sourceInstanceId: this.f5!.sourceId } : {}), unit: actor.unit, custodian: actor.name, approver: "Control Unit Approver", status: "DRAFT", version: 1, configurationRevision: 0, deployed: null, updated: now(), policies: [], deployedRefs: [], runs: [], mode: "Normal" };
+          const item: Entity = { ...cmd.draft, provider, sourcePending, ...(provider === "F5" ? { sourceInstanceId: this.f5!.sourceId } : {}), unit: actor.unit, custodian: actor.name, approver: cmd.draft.approver?.trim() || "Control Unit Approver", status: "DRAFT", version: 1, configurationRevision: 0, deployed: null, updated: now(), policies: [], deployedRefs: [], runs: [], mode: "Normal" };
           this.changeUnit(doc, actor.unit, state => cmd.type === "create" ? addEntity(state, item, actor.role) : cmd.type === "edit" ? editEntity(state, item, actor.role) : reviseEntity(state, item, actor.role, actor.name), item.provider);
           doc.authors[id] = actor.id;
           delete doc.jobs[id];

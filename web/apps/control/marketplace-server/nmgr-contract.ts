@@ -7,7 +7,7 @@ export const draftSchema = z.object({
   name: z.string().trim().min(1).max(100), description: z.string().trim().min(1).max(2000),
   location: z.string().trim().min(1).max(100), mandatory: z.boolean(), refs: z.array(z.string()).max(128),
   attributes: z.object({ bu: z.string().max(100), agent: z.string().max(100), data: z.string().max(100) }).strict(),
-  threshold: z.number().min(0).max(100), provider: z.enum(["NeMo", "F5"]).optional(),
+  threshold: z.number().min(0).max(100), approver: z.string().trim().min(1).max(160).optional(), provider: z.enum(["NeMo", "F5"]).optional(),
 }).strict();
 export const caseSchema = z.object({ input: z.string().min(1).max(8000), expected: z.enum(["allow", "block"]), phase: z.enum(["input", "output"]).default("input") }).strict();
 const envelope = { requestId: z.string().uuid(), expectedRevision: z.number().int().nonnegative() };

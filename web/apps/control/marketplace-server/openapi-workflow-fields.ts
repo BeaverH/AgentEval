@@ -40,6 +40,7 @@ const draftFields = fields(forms, {
     name: "Value of the Guardrail Name or Profile Name field.",
     description: "Value of Control Intent for Guardrails or Use Case for Profiles.",
     location: "Value of Location. ALL describes unrestricted location scope.",
+    approver: "Selected Sign-Off Approver name. Defaults to the Control Unit Approver role label when omitted.",
     mandatory: "The Guardrail form's Mandatory for this location checkbox. Use false for a Profile draft.",
     refs: "Selected Marketplace Guardrail IDs from the Profile form's Published Guardrails picker. Use an empty list for a Guardrail.",
     provider: "Omit provider from User drafts. Tech assigns the Guardrail source during implementation. Profile source follows the selected Guardrails.",
@@ -335,6 +336,7 @@ export const workflowFields = {
     ...context,
     ...fields("Bundled V3 workbench state and record views.", {
       state: "Authorized workspace content.",
+      approvers: "Sign-Off Approver choices for this unit: configured User Admin account names, or demo sample names when role switching is enabled.",
       "state.entities": "Visible Guardrails and Profiles.",
       "state.audit": "Visible configuration history.",
       evaluationJobs: "Provider acceptance submissions keyed by stable evaluation task ID.",

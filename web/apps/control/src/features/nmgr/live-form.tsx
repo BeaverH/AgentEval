@@ -5,16 +5,17 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Entity, Kind, State } from "./model";
 
 export function toDraft(e: Entity) {
-  return { id: e.id, kind: e.kind, name: e.name, description: e.description, location: e.location, mandatory: e.mandatory, refs: e.refs, attributes: e.attributes, threshold: e.threshold };
+  return { id: e.id, kind: e.kind, name: e.name, description: e.description, location: e.location, mandatory: e.mandatory, refs: e.refs, attributes: e.attributes, threshold: e.threshold, approver: e.approver };
 }
 
-export function LiveForm({ kind, initial, mode, state, controlUnit, busy, onCancel, onSave, embedded = false }: {
+export function LiveForm({ kind, initial, mode, state, controlUnit, approvers, busy, onCancel, onSave, embedded = false }: {
   kind: Kind; initial?: Entity | undefined; mode: string; state: State;
-  sources: Array<"NeMo" | "F5">; controlUnit: string; busy: boolean;
+  sources: Array<"NeMo" | "F5">; controlUnit: string; approvers?: string[]; busy: boolean;
   onCancel: () => void; onSave: (draft: ReturnType<typeof toDraft>) => Promise<void>;
   embedded?: boolean;
 }) {
-  const [draft, setDraft] = useState(() => initial ? toDraft(initial) : { id: `${kind === "Profile" ? "pf" : "gr"}-${crypto.randomUUID()}`, kind, name: "", description: "", location: "ALL", mandatory: false, refs: [] as string[], attributes: { bu: "", agent: "", data: "" }, threshold: 5 });
+  const approverOptions = [...new Set([...(approvers?.length ? approvers : ["Control Unit Approver"]), ...(initial?.approver ? [initial.approver] : [])])];
+  const [draft, setDraft] = useState(() => initial ? toDraft(initial) : { id: `${kind === "Profile" ? "pf" : "gr"}-${crypto.randomUUID()}`, kind, name: "", description: "", location: "ALL", mandatory: false, refs: [] as string[], attributes: { bu: "", agent: "", data: "" }, threshold: 5, approver: approverOptions[0] ?? "Control Unit Approver" });
   const [guardQuery, setGuardQuery] = useState("");
   const guards = state.entities.filter(e => e.kind === "Guardrail" && e.deployed != null && !e.sourcePending && (!e.imported || e.imported.available && e.imported.bindable !== false));
   const selectedGuard = guards.find(e => draft.refs.includes(e.id));
@@ -28,6 +29,7 @@ export function LiveForm({ kind, initial, mode, state, controlUnit, busy, onCanc
         <div className="nm-create-fields nm-live-business-fields">
           <label>Control Unit<Input value={controlUnit} readOnly /></label>
           <label>Location<Input list="live-locations" value={draft.location} onChange={e => setDraft({ ...draft, location: e.target.value })} /><datalist id="live-locations">{["ALL", "SG", "CN", "IN", "ID", "HK", "TW"].map(location => <option key={location} value={location} />)}</datalist></label>
+          <label>Sign-Off Approver<select aria-label="Sign-Off Approver" value={draft.approver ?? approverOptions[0]} onChange={e => setDraft({ ...draft, approver: e.target.value })}>{approverOptions.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
         </div>
         {kind === "Guardrail" ? <label className="nm-check"><input type="checkbox" checked={draft.mandatory} onChange={e => setDraft({ ...draft, mandatory: e.target.checked })} />Mandatory for this location</label> :
           <fieldset className="nm-live-guardrails"><legend>Published Guardrails</legend><p className="nm-muted">The source follows the Guardrails configured by Tech. Select Guardrails from the same source.{profileSource && ` Current source: ${profileSource}.`}</p><p className="nm-muted">{draft.refs.length} selected</p>

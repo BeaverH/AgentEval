@@ -7,6 +7,15 @@ import type { Entity, Kind, State } from "./model";
 afterEach(cleanup);
 const state: State = { entities: [], audit: [] };
 const props = { state, sources: ["NeMo"] as Array<"NeMo" | "F5">, controlUnit: "ISS", busy: false, onCancel: () => {} };
+it("lets the creator choose a Sign-Off Approver", () => {
+  const onSave = vi.fn(async (_draft: ReturnType<typeof toDraft>) => {});
+  render(<LiveForm {...props} approvers={["Control Unit Approver", "Feng ZONG"]} kind="Guardrail" mode="create" onSave={onSave} />);
+  fireEvent.change(screen.getByLabelText("Sign-Off Approver"), { target: { value: "Feng ZONG" } });
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Approver test" } });
+  fireEvent.change(screen.getByLabelText("Control intent"), { target: { value: "Test intent" } });
+  fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ approver: "Feng ZONG" }));
+});
 it("shows the NeMo published version rather than the internal revision in the Profile picker", () => {
   const guard = { id: "imported", kind: "Guardrail", unit: "ISS", custodian: "—", approver: "—", mandatory: false, status: "DEPLOYED", version: 1, updated: "2026-11-05", policies: [], refs: [], deployedRefs: [], attributes: { bu: "", agent: "", data: "" }, runs: [], mode: "Normal", threshold: 0, name: "Imported Policy", description: "Real control", deployed: 1, provider: "NeMo", location: "—", imported: { remoteId: "policy", available: true, bindable: true, publishedVersion: "2026.09", checkedAt: "2026-11-05", policyBindings: [] } } as Entity;
   render(<LiveForm {...props} state={{ entities: [guard], audit: [] }} kind="Profile" mode="create" onSave={async () => {}} />);

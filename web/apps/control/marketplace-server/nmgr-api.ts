@@ -154,6 +154,11 @@ async function nmgrWorkspaceApi(request: Request, env: NodeJS.ProcessEnv, fetche
       actor = { id: identity.userId, ...mapping };
     }
     if (currentActor) return reply({ actor, accessMode });
+    // Sign-off approver routing. Demo mode offers the sample names used by the
+    // legacy form; strict/local mode offers real User Admin accounts in the unit.
+    const approvers = config.demo
+      ? ["Control Unit Approver", "Feng ZONG", "Narandra", "Rajesh", "Matthew"]
+      : [...new Set(Object.values(config.accounts).filter(account => account.role === "User Admin" && account.unit === actor.unit).map(account => account.name))];
     component = "database";
     if (origins) {
       if (actor.role !== "IT Admin") throw new StoreError(403, "Only Tech can configure browser origins.");
@@ -254,7 +259,7 @@ async function nmgrWorkspaceApi(request: Request, env: NodeJS.ProcessEnv, fetche
         try { return reply({ ...await service.importResources(actor, remote), accessMode }); }
         catch (error) { if (error instanceof z.ZodError) throw new DeploymentError("nemo", "nemo_catalog_invalid", "NeMo catalog or resource definitions are incompatible. Existing workspace data was retained."); throw error; }
       }
-      return reply(resource ? await service.resourceStatus(actor, resource, remote) : { ...resume(await service.snapshot(actor)), accessMode });
+      return reply(resource ? await service.resourceStatus(actor, resource, remote) : { ...resume(await service.snapshot(actor)), accessMode, approvers: approvers.length ? approvers : ["Control Unit Approver"] });
     }
     if (!request.headers.get("content-type")?.startsWith("application/json")) throw new StoreError(415, "JSON is required.");
     const raw = await request.text();
