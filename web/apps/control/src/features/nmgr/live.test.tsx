@@ -591,3 +591,17 @@ it("hides the mock independent evaluation and shows provider acceptance directly
   expect(screen.queryByRole("region", { name: "Independent evaluation" })).toBeNull();
   expect(screen.queryByText("Provider acceptance for sign-off")).toBeNull();
 });
+
+it("loads an example from the configured keywords", async () => {
+  window.history.replaceState(null, "", "/v3/guardrails?role=tech#Guardrail/repository/keyword-control");
+  const guardrail = liveEntity("keyword-control", "Guardrail", {
+    status: "TEST READY", deployed: null, sourcePending: false, provider: "NeMo",
+    config: { scannerType: "keyword", direction: "request", content: "Medical record\nBiometric data", versionName: "v1", versionDescription: "" },
+  });
+  serveWorkspace([guardrail], "IT Admin");
+  render(<NmgrMode />);
+  fireEvent.click(await screen.findByRole("button", { name: "Load example" }));
+  expect((screen.getByLabelText("Case 1 input") as HTMLInputElement).value).toContain("Medical record");
+  expect((screen.getByLabelText("Case 2 input") as HTMLInputElement).value).not.toMatch(/Medical record|Biometric data/i);
+  expect(screen.getByRole("button", { name: "Run tests" }).hasAttribute("disabled")).toBe(false);
+});

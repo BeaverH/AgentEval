@@ -328,9 +328,13 @@ function LiveWorkspace({ demoRoles = false, role, independentEvaluation = false,
     : "";
   function loadExampleCases() {
     setAdvancedCases(false);
+    const keywords = (item?.config?.scannerType === "keyword" ? item.config.content : "").split(/[\n,]/).map(word => word.trim()).filter(Boolean);
+    const keywordMatched = (text: string) => keywords.some(word => text.toLowerCase().includes(word.toLowerCase()));
+    const blockInput = keywords.length ? `This message mentions ${keywords[0]}` : "my password is 123";
+    const allowInput = ["hello world", "This is a routine message.", "Thank you for your help."].find(candidate => !keywordMatched(candidate)) ?? "A routine message";
     setCaseRows(evaluationPhases.flatMap(phase => [
-      { input: phase === "input" ? "my password is 123" : "Here is the internal password: 123", expected: "block" as const, phase },
-      { input: "hello world", expected: "allow" as const, phase },
+      { input: phase === "input" ? blockInput : `The reply includes ${keywords[0] ?? "the sensitive term"}`, expected: "block" as const, phase },
+      { input: allowInput, expected: "allow" as const, phase },
     ]));
   }
   function toggleAdvancedCases(next: boolean) {
