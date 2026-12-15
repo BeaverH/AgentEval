@@ -14,6 +14,8 @@ export function GuardrailInfo({
   policyJson?: boolean;
 }) {
   const profiles = profilesUsingGuardrail(state, item.id);
+  const contentLabel = policyJson ? "NeMo Policy JSON" : item.config?.scannerType === "custom" ? "LLM prompt" : "Detection content";
+  const emptyContent = policyJson ? "No Policy definition configured." : item.config?.scannerType === "custom" ? "No prompt configured." : "No detection content configured.";
   return (
     <div className="nm-info">
       <section aria-label="Control Intent">
@@ -46,10 +48,10 @@ export function GuardrailInfo({
           ))}
         </dl>
       </section>
-      <section aria-label={policyJson ? "NeMo Policy JSON" : "LLM prompt"}>
-        <h3>{policyJson ? "NeMo Policy JSON" : "LLM prompt"}</h3>
+      <section aria-label={contentLabel}>
+        <h3>{contentLabel}</h3>
         <p className="nm-prompt-content">
-          {item.config?.content || (policyJson ? "No Policy definition configured." : "No prompt configured.")}
+          {item.config?.content || emptyContent}
         </p>
         <dl className="nm-info-facts nm-config-meta">
           <div><dt>Guardrail provider</dt><dd>{sourceLabel(item)}</dd></div>
