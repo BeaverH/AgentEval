@@ -396,7 +396,7 @@ it("lets Tech correct a definitely rejected draft configuration", async () => {
   expect(await screen.findByRole("button", { name: "Save implementation" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Run evaluation" })).toBeNull();
 });
-it("requires Tech to choose a configured Source before saving implementation", async () => {
+it("shows the implementation configuration after a User draft and lets Tech pick a source", async () => {
   let sent: any;
   const snapshot = { revision: 1, sources: ["NeMo", "F5"], actor: { id: "tech", name: "Engineer", role: "IT Admin", unit: "ISS" }, state: { entities: [liveEntity("pending-control", "Guardrail", { deployed: null, status: "DRAFT", sourcePending: true })], audit: [] }, jobs: {}, bindings: {} };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -406,6 +406,9 @@ it("requires Tech to choose a configured Source before saving implementation", a
   }));
   render(<NmgrMode />);
   fireEvent.click(await screen.findByRole("button", { name: "pending-control" }));
+  expect((screen.getByLabelText("Source") as HTMLSelectElement).value).toBe("NeMo");
+  expect(screen.getByRole("textbox", { name: "NeMo Policy JSON" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Configure" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Save implementation" }).hasAttribute("disabled")).toBe(true);
   fireEvent.change(screen.getByLabelText("Source"), { target: { value: "F5" } });
   fireEvent.click(screen.getByRole("button", { name: "Save implementation" }));
