@@ -299,9 +299,21 @@ function LiveWorkspace({ demoRoles = false, role, independentEvaluation = false,
   let advancedCasesValue: unknown[] | undefined;
   if (advancedCases) {
     try {
-      const parsed = JSON.parse(cases);
+      const parsed: unknown = JSON.parse(cases);
       if (!Array.isArray(parsed)) throw new Error();
       advancedCasesValue = parsed;
+      const rows = parsed as Array<{ input?: unknown; expected?: unknown; phase?: unknown }>;
+      if (rows.some(row => !row || typeof row !== "object" || typeof row.input !== "string" || !row.input.trim() || (row.expected !== "allow" && row.expected !== "block") || (row.phase !== undefined && row.phase !== "input" && row.phase !== "output")))
+        advancedCasesError = "Each test case needs a non-empty input, expected allow/block, and phase input/output.";
+      else {
+        const phases = rows.map(row => row.phase ?? "input");
+        if (phases.some(phase => !evaluationPhases.includes(phase as "input" | "output")))
+          advancedCasesError = `Remove test cases outside the configured direction (${evaluationPhases.join(" + ")}).`;
+        else {
+          const missing = evaluationPhases.find(phase => !rows.some((row, index) => phases[index] === phase && row.expected === "block"));
+          if (missing) advancedCasesError = `Add a blocking test case for the ${missing} direction.`;
+        }
+      }
     } catch { advancedCasesError = "Enter a valid JSON array of test cases."; }
   }
   const missingBlockingPhase = evaluationPhases.find(phase => !caseRows.some(row => row.phase === phase && row.expected === "block"));
