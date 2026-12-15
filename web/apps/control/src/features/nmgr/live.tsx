@@ -374,12 +374,14 @@ function LiveWorkspace({ demoRoles = false, role, independentEvaluation = false,
   const itemActions = item && !item.imported ? <div className="flex flex-wrap items-center gap-2 mt-4">
     {actor.role === "User" && (!pending || canCorrect) && ["DRAFT", "TEST READY", "TEST FAILED", "TEST PASSED"].includes(item.status) && <Button variant="outline" disabled={busy} onClick={() => setForm("edit")}>Edit requirements</Button>}
     {actor.role === "User" && !pending && item.status === "DEPLOYED" && <Button disabled={busy} onClick={() => setForm("revise")}>Create revision</Button>}
-    {signoffInPlay && <Button variant={canRequestSignoff ? "default" : "outline"} disabled={busy || !canRequestSignoff} title={canRequestSignoff ? undefined : signoffReason} aria-disabled={!canRequestSignoff} onClick={() => { if (canRequestSignoff) void action("request"); }}>Request sign-off</Button>}
     {actor.role === "User" && !pending && ["TEST READY", "TEST FAILED", "TEST PASSED", "SIGNOFF REQUESTED", "SIGNED OFF"].includes(item.status) && <Button variant="outline" disabled={busy} onClick={() => void action("withdraw")}>Withdraw</Button>}
-    {actor.role === "User Admin" && item.status === "SIGNOFF REQUESTED" && <Button disabled={busy} onClick={() => void action("approve")}>Approve revision</Button>}
     {actor.role === "IT Admin" && !pending && item.status === "SIGNED OFF" && <Button disabled={busy} onClick={() => void action("deploy")}>Release to {item.provider ?? "NeMo"}</Button>}
     {actor.role === "IT Admin" && item.kind === "Guardrail" && (!pending || canCorrect) && ["DRAFT", "TEST FAILED"].includes(item.status) && <Button disabled={busy} onClick={() => document.getElementById("nmgr-implementation")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Configure</Button>}
-    {signoffInPlay && !canRequestSignoff && signoffReason && <span className="nm-muted">{signoffReason}</span>}
+    {(signoffInPlay || (actor.role === "User Admin" && item.status === "SIGNOFF REQUESTED")) && <div className="ml-auto flex flex-wrap items-center gap-2">
+      {signoffInPlay && <Button variant={canRequestSignoff ? "default" : "outline"} disabled={busy || !canRequestSignoff} title={canRequestSignoff ? undefined : signoffReason} aria-disabled={!canRequestSignoff} onClick={() => { if (canRequestSignoff) void action("request"); }}>Request sign-off</Button>}
+      {signoffInPlay && !canRequestSignoff && signoffReason && <span className="nm-muted">{signoffReason}</span>}
+      {actor.role === "User Admin" && item.status === "SIGNOFF REQUESTED" && <Button disabled={busy} onClick={() => void action("approve")}>Approve revision</Button>}
+    </div>}
   </div> : null;
   return <NmgrShell kind={kind} view={view} owner={actor.role} identity={actor.name} controlUnit={actor.unit} busy={busy} allowRoleSwitch={demoRoles} sharedEvaluation={demoRoles && independentEvaluation} onOwner={value => onRole?.(value as Role)} onNavigate={navigate}
     title={pageTitle} description={error ? "Marketplace V3 · Connection or action requires attention" : `Marketplace V3${snapshot.accessMode === "local" ? " · Local test identity" : snapshot.accessMode === "demo" ? " · Demo role switching" : ""} · Sources: ${(snapshot.sources ?? ["NeMo"]).join(" / ")}`} actions={<div className="nm-actions">{onConfigure && <Button variant="outline" disabled={busy} onClick={onConfigure}>Connections</Button>}<Button variant="outline" disabled={busy} onClick={() => void refreshBackend()}>{querying ? "Querying backends…" : "Refresh backend status"}</Button></div>}>
