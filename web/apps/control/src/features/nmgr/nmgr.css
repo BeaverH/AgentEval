@@ -2079,3 +2079,34 @@ html:has(#nmgr-content) {
 .nm-benchmark-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .nm-benchmark-toggle svg { transition: transform 150ms ease; }
 .nm-app .nm-test-records td.nm-record-result-cell { padding: 0; }
+
+/* Compact acceptance-test controls inside the evaluation panel. */
+.nm-app .nm-case-empty {
+  padding: 20px 16px;
+  margin: 0;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: #fafafa;
+  font-size: 12px;
+}
+.nm-app .nm-file-picker-compact {
+  min-height: 0;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  gap: 8px;
+}
+.nm-app .nm-file-picker-compact .nm-file-picker-button {
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.nm-app .nm-file-picker-compact .nm-file-picker-name {
+  max-width: 140px;
+  font-size: 11px;
+  color: #888;
+}
