@@ -53,6 +53,7 @@ export const responseSchemas = {
     traceId: text, expectedRevision: integer, inflight: bool, message: text, runId: text, dataset: text, canCorrect: bool, canResume: bool }, ["actor", "phase", "status", "started", "canResume"]),
   Workspace: obj({ revision: integer, actor: ref("Actor"), sources: list(provider), sourceErrors: map(obj({ code: text, component: choice("f5"), message: text, requestId: text, settings: strings, details: ref("ErrorDetails") }, ["code", "component", "message", "requestId", "settings"])), accessMode: choice("demo", "authenticated", "local"), approvers: strings,
     state: obj({ entities: list(ref("Entity")), audit: list(ref("AuditEntry")) }), jobs: map(ref("Job")), evaluationJobs: map(ref("ResourceJob")), acceptedEvaluation: text,
+    upstreams: map(obj({ host: text, local: bool }, ["host", "local"])),
     bindings: { ...map(ref("Binding")), description: "Keys are resourceId@businessVersion. Remote Policy/Guardrail versions are strings and must not be confused with the local integer business revision." },
   }, ["revision", "actor", "sources", "state", "jobs", "bindings"]),
   ConnectionValue: obj({ source: text, status: choice("missing", "empty", "unreadable", "invalid", "loaded"), preview: text, code: text, path: text, length: integer, trimmed: bool }, ["source", "status", "preview"]),

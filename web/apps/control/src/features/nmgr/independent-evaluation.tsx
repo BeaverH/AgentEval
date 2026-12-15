@@ -25,8 +25,9 @@ const loadPending = (key: string): Pending | null => {
   catch { return null; }
 };
 
-export function IndependentEvaluation({ guardrail, version, demo = false, roleHeader, connectionRevision }: {
+export function IndependentEvaluation({ guardrail, version, demo = false, roleHeader, connectionRevision, upstream }: {
   guardrail: string; version: number; demo?: boolean; roleHeader?: string | undefined; connectionRevision?: string | undefined;
+  upstream?: { host: string; local: boolean } | undefined;
 }) {
   const path = demo ? "/api/guardrail-evaluation" : "/api/nmgr/guardrail-evaluation";
   const storageKey = `nmgr-independent:${path}:${connectionRevision ?? ""}:${guardrail}@${version}`;
@@ -208,8 +209,8 @@ export function IndependentEvaluation({ guardrail, version, demo = false, roleHe
 
   return <section className="nm-independent" aria-label="Independent evaluation">
     <div className="nm-ie-heading">
-      <div><h3>Independent evaluation (supplementary)</h3><p>{mock ? "Evaluate URL is not configured. This run uses mock results." : `Guardrail version ${version}`}</p></div>
-      {mock ? <span className="nm-ie-demo">Mock evaluation</span> : <span className="nm-ie-demo">Live</span>}
+      <div><h3>Independent evaluation (supplementary)</h3><p>{mock ? "Evaluate URL is not configured. This run uses mock results." : `Guardrail version ${version}`}{upstream && <> · Evaluate <code>{upstream.host}</code></>}</p></div>
+      {mock ? <span className="nm-ie-demo">Mock evaluation</span> : <span className="nm-ie-demo">{upstream?.local ? "Local/Mock" : "Live"}</span>}
       {demo && <span className="nm-ie-demo">Local demo endpoint</span>}
     </div>
     {configurations && <div className="nm-ie-controls"><label>Evaluation configuration

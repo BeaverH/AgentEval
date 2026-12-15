@@ -50,6 +50,16 @@ it("advertises F5 without exposing the configured credential or forwarding it to
   expect(new Headers(calls[0].init.headers).get("authorization")).toBe("Bearer nemo-user-token");
   expect(calls[0].url.toString()).toContain("nemo.internal");
 });
+it("reports upstream hosts and flags loopback endpoints as local", async () => {
+  const fetcher: typeof fetch = async () => Response.json({ userId: "user", role: "user", effectivePermissions: { policies: "write", guardrails: "write" } });
+  const localEnv = { ...env, F5_API_URL: "http://127.0.0.1:18098/backend/v1", MARKETPLACE_EVALUATION_URL: "http://127.0.0.1:18097/api/v1/evaluations" };
+  const response = await nmgrApi(new Request("https://marketplace.internal/api/nmgr/workspace", { headers: { Authorization: "Bearer nemo-user-token" } }), localEnv, fetcher);
+  expect(response.status).toBe(200);
+  const value = await response.json();
+  expect(value.upstreams.nemo).toEqual({ host: "nemo.internal", local: false });
+  expect(value.upstreams.f5).toEqual({ host: "127.0.0.1:18098", local: true });
+  expect(value.upstreams.evaluation).toEqual({ host: "127.0.0.1:18097", local: true });
+});
 it("rejects User source selection at the API boundary", async () => {
   const { F5_API_URL, F5_API_TOKEN, ...nemoEnv } = env;
   const response = await nmgrApi(new Request("https://marketplace.internal/api/nmgr/commands", { method: "POST", headers: { "Content-Type": "application/json", Origin: env.MARKETPLACE_PUBLIC_ORIGIN, Authorization: "Bearer user-token" }, body: JSON.stringify({ type: "create", requestId: crypto.randomUUID(), expectedRevision: 0, draft: { id: "f5-test", provider: "F5", kind: "Guardrail", name: "Test", description: "Test control", location: "ALL", mandatory: false, refs: [], attributes: { bu: "", agent: "", data: "" }, threshold: 5 } }) }), nemoEnv, async () => Response.json({ userId: "user", role: "user", effectivePermissions: { policies: "write", guardrails: "write" } }));

@@ -159,6 +159,14 @@ async function nmgrWorkspaceApi(request: Request, env: NodeJS.ProcessEnv, fetche
     const approvers = config.demo
       ? ["Control Unit Approver", "Feng ZONG", "Narandra", "Rajesh", "Matthew"]
       : [...new Set(Object.values(config.accounts).filter(account => account.role === "User Admin" && account.unit === actor.unit).map(account => account.name))];
+    const upstream = (raw: string | undefined) => {
+      if (!raw?.trim()) return undefined;
+      try {
+        const parsed = new URL(raw.trim());
+        return { host: parsed.host, local: ["127.0.0.1", "localhost", "[::1]", "::1"].includes(parsed.hostname) };
+      } catch { return undefined; }
+    };
+    const upstreams = { nemo: upstream(env.GUARD_API_URL), f5: upstream(env.F5_API_URL), evaluation: upstream(env.MARKETPLACE_EVALUATION_URL) };
     component = "database";
     if (origins) {
       if (actor.role !== "IT Admin") throw new StoreError(403, "Only Tech can configure browser origins.");
@@ -252,20 +260,20 @@ async function nmgrWorkspaceApi(request: Request, env: NodeJS.ProcessEnv, fetche
       if (!resource && request.headers.get("x-marketplace-import") === "f5") {
         component = "f5";
         if (config.f5Error) throw new DeploymentError("f5", config.f5Error.code, config.f5Error.message);
-        return reply({ ...await service.importF5Resources(actor), accessMode });
+        return reply({ ...await service.importF5Resources(actor), accessMode, upstreams });
       }
       if (!resource && request.headers.get("x-marketplace-import") === "true") {
         component = "nemo";
-        try { return reply({ ...await service.importResources(actor, remote), accessMode }); }
+        try { return reply({ ...await service.importResources(actor, remote), accessMode, upstreams }); }
         catch (error) { if (error instanceof z.ZodError) throw new DeploymentError("nemo", "nemo_catalog_invalid", "NeMo catalog or resource definitions are incompatible. Existing workspace data was retained."); throw error; }
       }
-      return reply(resource ? await service.resourceStatus(actor, resource, remote) : { ...resume(await service.snapshot(actor)), accessMode, approvers: approvers.length ? approvers : ["Control Unit Approver"] });
+      return reply(resource ? await service.resourceStatus(actor, resource, remote) : { ...resume(await service.snapshot(actor)), accessMode, approvers: approvers.length ? approvers : ["Control Unit Approver"], upstreams });
     }
     if (!request.headers.get("content-type")?.startsWith("application/json")) throw new StoreError(415, "JSON is required.");
     const raw = await request.text();
     if (Buffer.byteLength(raw) > 1_000_000) throw new StoreError(413, "Request is too large.");
     let command: unknown; try { command = JSON.parse(raw); } catch { throw new StoreError(422, "Invalid JSON."); }
-    return reply(resume(await service.command(actor, command, remote)));
+    return reply({ ...resume(await service.command(actor, command, remote)), upstreams });
   } catch (error) {
     if (error instanceof z.ZodError) return diagnosticResponse(new StoreError(422, "Invalid command fields. Check the record, configuration and test cases."), "workspace", "nmgr.request", "Invalid command.");
     if (error instanceof StoreError && !(error instanceof DeploymentError) && error.status < 500) component = "workspace";

@@ -2110,3 +2110,26 @@ html:has(#nmgr-content) {
   font-size: 11px;
   color: #888;
 }
+
+/* Upstream provenance: actual hosts and loopback (mock/local) badges. */
+.nm-app .nm-upstreams {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 12px;
+}
+.nm-app .nm-upstreams code {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fafafa;
+  font-size: 11px;
+}
+.nm-app .nm-upstreams .nm-badge {
+  margin-left: 6px;
+}
+.nm-connection-value-status .nm-badge {
+  margin-left: 6px;
+}

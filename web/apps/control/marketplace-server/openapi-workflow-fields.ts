@@ -337,6 +337,9 @@ export const workflowFields = {
     ...fields("Bundled V3 workbench state and record views.", {
       state: "Authorized workspace content.",
       approvers: "Sign-Off Approver choices for this unit: configured User Admin account names, or demo sample names when role switching is enabled.",
+      upstreams: "Configured provider endpoints keyed by nemo, f5 and evaluation, each with its actual host and whether it is a loopback (local/mock) address.",
+      "upstreams.host": "Host (and port) of the configured provider endpoint.",
+      "upstreams.local": "True when the endpoint is a loopback address (localhost, 127.0.0.1 or ::1), which usually indicates a local mock service.",
       "state.entities": "Visible Guardrails and Profiles.",
       "state.audit": "Visible configuration history.",
       evaluationJobs: "Provider acceptance submissions keyed by stable evaluation task ID.",
