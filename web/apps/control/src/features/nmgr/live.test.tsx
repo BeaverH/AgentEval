@@ -572,3 +572,19 @@ it("blocks advanced JSON cases outside a single configured direction", async () 
   expect(screen.getByRole("button", { name: "Run tests" }).hasAttribute("disabled")).toBe(true);
   expect(screen.getByRole("alert").textContent).toContain("Remove test cases outside the configured direction (input).");
 });
+
+it("hides the mock independent evaluation and shows provider acceptance directly", async () => {
+  window.history.replaceState(null, "", "/v3/guardrails?role=tech#Guardrail/tests/ne-mo-live");
+  const record = liveEntity("ne-mo-live", "Guardrail", {
+    status: "TEST READY", deployed: null, sourcePending: false, provider: "NeMo",
+    config: { scannerType: "keyword", direction: "request", content: "secret", versionName: "v1", versionDescription: "" },
+  });
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/api/marketplace-config?workspace=v3") return Response.json({ mode: "live", independentEvaluation: true, independentEvaluationMock: true });
+    return Response.json({ revision: 1, actor: { id: "tech", name: "Tech", role: "IT Admin", unit: "ISS" }, state: { entities: [record], audit: [] }, jobs: {}, bindings: {} });
+  }));
+  render(<NmgrMode />);
+  expect(await screen.findByRole("heading", { name: "Acceptance tests (required for sign-off)" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Independent evaluation" })).toBeNull();
+  expect(screen.queryByText("Provider acceptance for sign-off")).toBeNull();
+});

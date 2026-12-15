@@ -208,8 +208,8 @@ export function IndependentEvaluation({ guardrail, version, demo = false, roleHe
 
   return <section className="nm-independent" aria-label="Independent evaluation">
     <div className="nm-ie-heading">
-      <div><h3>Independent evaluation</h3><p>{mock ? "Evaluate URL is not configured. This run uses mock results." : `Guardrail version ${version}`}</p></div>
-      {mock && <span className="nm-ie-demo">Mock evaluation</span>}
+      <div><h3>Independent evaluation (supplementary)</h3><p>{mock ? "Evaluate URL is not configured. This run uses mock results." : `Guardrail version ${version}`}</p></div>
+      {mock ? <span className="nm-ie-demo">Mock evaluation</span> : <span className="nm-ie-demo">Live</span>}
       {demo && <span className="nm-ie-demo">Local demo endpoint</span>}
     </div>
     {configurations && <div className="nm-ie-controls"><label>Evaluation configuration

@@ -142,6 +142,7 @@ export const connectionFields = {
       marketplaceDb: "Whether the runtime has Marketplace database configuration.",
       autoConnect: "Whether the legacy server-authenticated connection flow is available.",
       independentEvaluation: "Whether to show the Independent evaluation panel on eligible Guardrail revisions.",
+    independentEvaluationMock: "True when the Independent evaluation panel would use mock results because MARKETPLACE_EVALUATION_URL is not configured.",
     }),
   },
   ProbeResult: fields(`${connections} Inline connection test result.`, {
