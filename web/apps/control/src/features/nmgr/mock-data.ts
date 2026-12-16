@@ -156,7 +156,7 @@ export function completeDemoState(state: State): State {
             status:
               item.status === "DEPLOYED"
                 ? "SIGNED OFF"
-                : ["TEST READY", "TEST PASSED", "TEST FAILED"].includes(
+                : !item.evaluationRequest && ["TEST READY", "TEST PASSED", "TEST FAILED"].includes(
                       item.status,
                     )
                   ? "DRAFT"

@@ -1407,6 +1407,25 @@ html:has(#nmgr-content) {
 }
 
 /* Workbench layouts retain the existing demo palette and typography. */
+.nm-reset-demo {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin: auto 8px 10px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nm-reset-demo:hover, .nm-reset-demo:focus-visible {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-foreground);
+}
+.nm-reset-demo:disabled { opacity: .5; cursor: default; }
 .nm-workbench-switch {
   display: grid;
   gap: 8px;
@@ -2079,3 +2098,14 @@ html:has(#nmgr-content) {
 .nm-benchmark-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .nm-benchmark-toggle svg { transition: transform 150ms ease; }
 .nm-app .nm-test-records td.nm-record-result-cell { padding: 0; }
+
+.nm-profile-report { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.nm-profile-report summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
+.nm-profile-report table { width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+.nm-profile-report :is(th,td) { padding: 8px 6px; white-space: normal; text-align: left; border-bottom: 1px solid var(--border); }
+.nm-profile-report details[open] > * + * { margin-top: 12px; }
+.nm-profile-report details { min-width: 0; }
+.nm-app .nm-profile-report td:first-child { min-width: 95px; }
+.nm-app .nm-profile-report table { table-layout: auto; white-space: normal; }
+.nm-app .nm-profile-report :is(th,td) { overflow-wrap: normal; word-break: normal; }
+.nm-app .nm-profile-report td:first-child { overflow-wrap: anywhere; }

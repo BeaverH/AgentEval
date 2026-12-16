@@ -92,9 +92,9 @@ it("shows User test records in a drawer and requests approval from there", () =>
 });
 it.each(["sidebar", "history", "workbench"])("clears page notifications after %s navigation", (navigation) => {
   const item = openDetail("User", "Profile", "DRAFT");
-  fireEvent.click(screen.getByRole("button", { name: "Request Signoff" }));
-  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-  expect(screen.getByText(/signoff request submitted/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Request Evaluation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send to Tech" }));
+  expect(screen.getByText(/evaluation requested/)).toBeTruthy();
   if (navigation === "sidebar") {
     fireEvent.click(screen.getByRole("button", { name: "Configurate Guardrails" }));
   } else if (navigation === "workbench") {
@@ -105,12 +105,12 @@ it.each(["sidebar", "history", "workbench"])("clears page notifications after %s
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
   }
-  expect(screen.queryByText(/signoff request submitted/)).toBeNull();
+  expect(screen.queryByText(/evaluation requested/)).toBeNull();
   act(() => {
     window.history.replaceState(null, "", `#Profile/repository/${item.id}`);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
-  expect(screen.queryByText(/signoff request submitted/)).toBeNull();
+  expect(screen.queryByText(/evaluation requested/)).toBeNull();
 });
 it("lets approvers review tests on the page and approve without deploying", () => {
   openDetail("User Admin", "Guardrail", "SIGNOFF REQUESTED", "signoff");
@@ -134,13 +134,32 @@ it.each(["repository", "tests"])("lets Tech expand benchmark results from %s", (
   fireEvent.click(screen.getByRole("button", { name: /^Results for / }));
   expect(screen.getByRole("table", { name: "Benchmark Results" })).toBeTruthy();
 });
-it("requests Profile approval directly without Tests or Deploy", () => {
-  openDetail("User", "Profile", "DRAFT");
-  expect(screen.getByRole("button", { name: "Request Signoff" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Evaluation" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Request Signoff" }));
-  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-  expect(screen.getByText(/signoff request submitted/)).toBeTruthy();
+it("requires Tech evaluation and User review before Profile signoff", async () => {
+  const item = openDetail("User", "Profile", "DRAFT");
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const visit = (role: string, view: string) => {
+    cleanup();
+    sessionStorage.clear();
+    window.history.replaceState(null, "", "/v2/guardrails?role=" + role + "#Profile/" + view + "/" + item.id);
+    render(<NmgrApp />);
+  };
+  expect(screen.queryByRole("button", { name: "Request Signoff" })).toBeNull();
+  click("Request Evaluation");
+  click("Send to Tech");
+  visit("tech", "tests");
+  click("Run Evaluation");
+  fireEvent.click(within(screen.getByRole("dialog", {name: "Evaluate Profile"})).getByRole("button", {name: "Run Evaluation"}));
+  await screen.findByRole("table", {name: "Profile metrics"}, {timeout: 3000});
+  visit("user", "repository");
+  click("Review results");
+  click("Request Signoff");
+  click("Confirm");
+  visit("approver", "signoff");
+  click("Evaluation");
+  expect(screen.getByRole("table", {name: "Guardrail breakdown"})).toBeTruthy();
+  click("Approve");
+  click("Confirm");
+  expect(screen.getByText(/Profile is now active/)).toBeTruthy();
 });
 it("allows only technical workbench to deploy signed Guardrails", () => {
   openDetail("IT Admin", "Guardrail", "SIGNED OFF", "deploy");
@@ -184,7 +203,7 @@ it("keeps uploaded datasets usable with English file-picker text and no visible 
   expect(dialog.getByText("acceptance.json")).toBeTruthy();
   expect(dialog.getByText("1 acceptance cases")).toBeTruthy();
 });
-it("creates a Profile with an automatic ID and the simplified fields", () => {
+it.each(["Save Draft", "Save & Request Evaluation"])("creates a Profile via %s", (submit) => {
   const state = seed();
   const guard = state.entities.find((entity) => entity.kind === "Guardrail" && entity.deployed !== null)!;
   guard.mandatory = true;
@@ -203,7 +222,12 @@ it("creates a Profile with an automatic ID and the simplified fields", () => {
   fireEvent.change(form.getByLabelText("Alert Metric"), { target: { value: "Pass Rate" } });
   fireEvent.change(form.getByLabelText("Alert Threshold (%)"), { target: { value: "25" } });
   fireEvent.change(form.getByLabelText("Alert Window (Minutes)"), { target: { value: "3" } });
-  fireEvent.click(form.getByRole("button", { name: "Submit" }));
+  fireEvent.click(form.getByRole("button", { name: submit }));
+  if (submit !== "Save Draft") {
+    expect(screen.getByLabelText("Evaluation objective")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Send to Tech" }));
+    expect(screen.getByText(/evaluation requested/)).toBeTruthy();
+  }
   expect(screen.getByRole("heading", { name: "Profile Details" })).toBeTruthy();
   expect(window.location.hash).toMatch(/^#Profile\/repository\/pf-[0-9a-f-]{36}$/);
   expect(screen.getByText("Pass Rate > 25% in 3 minutes")).toBeTruthy();
@@ -568,4 +592,31 @@ it("resets technical department filters when switching to a Control Unit workben
     target: { value: "User" },
   });
   expect(screen.queryByText("No matching records.")).toBeNull();
+});
+
+it("confirms, resets and restores only V2 Mock workflow and Measure data", () => {
+  const state = seed();
+  const key = "nmgr-v2-mock-state";
+  const measure = "nmgr-v2-mock-measure-v1";
+  const feedback = JSON.stringify({ version: 1, reports: [], feedback: [] });
+  const ids = state.entities.map(x => x.id);
+  state.entities.push({ ...state.entities[0]!, id: "gr-test", name: "Test only" });
+  localStorage.setItem(key, JSON.stringify(state));
+  localStorage.setItem(measure, feedback);
+  localStorage.setItem("unrelated", "untouched");
+  window.history.replaceState(null, "", "/v2/guardrails?role=tech#Profile/tests/");
+  render(<NmgrApp />);
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", {name}));
+  click("Reset demo");
+  click("Cancel");
+  expect(localStorage.getItem(key)).toContain("gr-test");
+  click("Reset demo");
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Reset demo"}));
+  expect(JSON.parse(localStorage.getItem(key)!).entities.map((x:{id:string}) => x.id)).toEqual(ids);
+  expect(localStorage.getItem(measure)).toBeNull();
+  expect(localStorage.getItem("unrelated")).toBe("untouched");
+  expect(window.location.hash).toBe("#Profile/tests/");
+  click("Undo reset");
+  expect(localStorage.getItem(key)).toContain("gr-test");
+  expect(localStorage.getItem(measure)).toBe(feedback);
 });

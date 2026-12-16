@@ -56,5 +56,5 @@ it("separates departmental scope from workbench selection", () => {
   expect(inScope(item, "IT Admin", "ISS")).toBe(true);
   expect(homeFor("User")).toEqual(["Profile", "dashboard"]);
   expect(canVisit("User", "Guardrail", "deploy")).toBe(false);
-  expect(canVisit("IT Admin", "Profile", "tests")).toBe(false);
+  expect(canVisit("IT Admin", "Profile", "tests")).toBe(true);
 });

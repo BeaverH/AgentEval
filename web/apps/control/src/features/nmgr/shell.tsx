@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
+  RotateCcw,
   FileText,
   LayoutDashboard,
   Layers,
@@ -40,6 +41,8 @@ type Props = {
   busy: boolean;
   controlUnit?: string;
   identity?: string;
+  onResetDemo?: () => void;
+  hideWorkbench?: boolean;
   onDisconnect?: () => void;
   title?: string;
   description?: string;
@@ -67,6 +70,8 @@ function ShellContent({
   busy,
   controlUnit = "ISS",
   identity,
+  onResetDemo,
+  hideWorkbench,
   onDisconnect,
   title,
   description,
@@ -170,7 +175,7 @@ function ShellContent({
             <SidebarGroup>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {[...workbenchNavigation[role], ...(enableMeasure && !identity ? [{ kind: "Profile" as const, view: "measure" as const, label: "Measure" }] : []), ...(identity && role === "IT Admin" ? [{ kind: "Profile" as const, view: "deploy" as const, label: "Profile Deployment" }] : [])].filter((item) => item.view !== "enforce").map((item) =>
+                  {[...workbenchNavigation[role], ...(enableMeasure && !identity ? [{ kind: "Profile" as const, view: "measure" as const, label: "Measure" }] : []), ...(identity && role === "IT Admin" ? [{ kind: "Profile" as const, view: "deploy" as const, label: "Profile Deployment" }] : [])].filter((item) => item.view !== "enforce" && !(identity && item.kind === "Profile" && item.view === "tests")).map((item) =>
                     nav(
                       item.kind,
                       item.view,
@@ -189,8 +194,24 @@ function ShellContent({
               </SidebarGroupContent>
             </SidebarGroup>
           </nav>
+          {onResetDemo && (
+            <button
+              type="button"
+              className="nm-reset-demo"
+              aria-label="Reset demo"
+              title="Reset demo"
+              disabled={busy}
+              onClick={() => {
+                if (isMobile) setOpenMobile(false);
+                onResetDemo();
+              }}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              {!compact && "Reset demo"}
+            </button>
+          )}
         </SidebarContent>
-        <SidebarFooter className="border-t border-sidebar-border p-2">
+        {!hideWorkbench && <SidebarFooter className="border-t border-sidebar-border p-2">
           <div className="nm-workbench-switch">
             {!compact && <label htmlFor="nm-workbench">Workbench</label>}
             <select
@@ -208,7 +229,7 @@ function ShellContent({
             </select>
           </div>
           {onDisconnect && <button type="button" disabled={busy} onClick={onDisconnect}>Disconnect</button>}
-        </SidebarFooter>
+        </SidebarFooter>}
         <SidebarRail />
       </Sidebar>
       <SidebarInset

@@ -22,6 +22,7 @@ import { TechWorkspace } from "./tech-workspace";
 import { ScanJourney } from "./scan-journey";
 
 export function Measure({
+  isolated = false,
   role,
   onPolicyAdjustment,
   onDashboard,
@@ -32,6 +33,7 @@ export function Measure({
   technicalPlaceholders = false,
   dashboardOverview,
 }: {
+  isolated?: boolean;
   role: Role;
   onPolicyAdjustment?: () => void;
   onDashboard?: () => void;
@@ -47,6 +49,7 @@ export function Measure({
   const [loadError, setLoadError] = useState("");
   const [localCenter, setLocalCenter] = useState<MeasureCenter>(center);
   useEffect(() => {
+    if (isolated) return;
     function read() {
       try {
         const raw = localStorage.getItem(measureStorageKey);
@@ -72,10 +75,10 @@ export function Measure({
   useEffect(() => setError(""), [role]);
   function change(update: (current: MeasureState) => MeasureState) {
     try {
-      const raw = localStorage.getItem(measureStorageKey);
+      const raw = isolated ? null : localStorage.getItem(measureStorageKey);
       const latest = raw ? readMeasure(raw) : state;
       const next = update(latest);
-      commitMeasure(next, localStorage);
+      if (!isolated) commitMeasure(next, localStorage);
       setState(next);
       setError("");
       return true;

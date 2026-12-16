@@ -43,6 +43,7 @@ export const workbenchNavigation: Record<Role, NavItem[]> = {
     { label: "Dashboard", kind: "Profile", view: "dashboard" },
     { label: "Guardrail Requests", kind: "Guardrail", view: "repository" },
     { label: "Guardrail Evaluation", kind: "Guardrail", view: "tests" },
+    { label: "Profile Evaluation", kind: "Profile", view: "tests" },
     { label: "Guardrail Deployment", kind: "Guardrail", view: "deploy" },
     { label: "Trace", kind: "Profile", view: "audit" },
   ],

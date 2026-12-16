@@ -16,7 +16,10 @@ export function WorkflowNotice({ item, role }: { item: Entity; role: Role }) {
           ? "This approved Profile is active for protection."
           : item.status === "SIGNOFF REQUESTED"
             ? "Waiting for Control Unit Approver sign-off."
-            : "Configure the referenced Guardrails, then request sign-off. No evaluation or deployment is required."}
+            : item.status === "TEST READY" ? "Evaluation requested. Tech will test this combination of Guardrails."
+            : item.status === "TEST FAILED" ? "Review failed cases with Tech. Revise the Profile or ask Tech to rerun the evaluation."
+            : item.status === "TEST PASSED" ? "Review the results before requesting sign-off."
+            : "Request evaluation to send this configuration to Tech."}
       </p>
     );
   let title: string;
@@ -168,7 +171,7 @@ export function CheckboxFilter({
 export function WorkflowSteps({ item, releaseProfile = false }: { item: Entity; releaseProfile?: boolean }) {
   const steps =
     item.kind === "Profile"
-      ? ["Draft", "Sign-off requested", "Signed off", ...(releaseProfile ? ["Released"] : [])]
+      ? ["Draft", ...(releaseProfile ? [] : ["Evaluation ready", "Evaluation passed"]), "Sign-off requested", "Signed off", ...(releaseProfile ? ["Released"] : [])]
       : [
           "Draft",
           "Evaluation ready",
@@ -179,7 +182,7 @@ export function WorkflowSteps({ item, releaseProfile = false }: { item: Entity; 
         ];
   const states =
     item.kind === "Profile"
-      ? ["DRAFT", "SIGNOFF REQUESTED", "SIGNED OFF", ...(releaseProfile ? ["DEPLOYED"] : [])]
+      ? ["DRAFT", ...(releaseProfile ? [] : ["TEST READY", "TEST PASSED"]), "SIGNOFF REQUESTED", "SIGNED OFF", ...(releaseProfile ? ["DEPLOYED"] : [])]
       : studioStatuses.filter((s) => s !== "TEST FAILED");
   const failed = item.status === "TEST FAILED";
   const current = failed ? 2 : states.indexOf(item.status);

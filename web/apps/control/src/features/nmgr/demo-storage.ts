@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { accounts, seed, type State } from "./model";
+import { measureStorageKey, readMeasure } from "./measure/measure-store";
 import { completeDemoState } from "./mock-data";
 
 // Mock data never migrates from the legacy workspace or uses live credentials.
@@ -52,14 +53,18 @@ export function saveOwner(owner: string) {
 
 // Persist only local mutations. Incoming storage events must never write back,
 // otherwise open tabs can overwrite each other or enter a storage-event loop.
-export function useDemoState(onNotice: (message: string) => void) {
-  const [state, setState] = useState<State>(() => seed());
+export function useDemoState(onNotice: (message: string) => void, isolated?: State) {
+  const [state, setState] = useState<State>(() => isolated ?? seed());
   const [ready, setReady] = useState(false);
   const current = useRef(state);
   const notice = useRef(onNotice);
   notice.current = onNotice;
 
   useEffect(() => {
+    if (isolated) {
+      setReady(true);
+      return;
+    }
     let next = current.current;
     try {
       const raw = localStorage.getItem(demoStorageKey);
@@ -96,6 +101,11 @@ export function useDemoState(onNotice: (message: string) => void) {
   }, []);
 
   function updateState(change: (latest: State) => State, requirePersistence = false) {
+    if (isolated) {
+      current.current = change(current.current);
+      setState(current.current);
+      return true;
+    }
     let latest = current.current;
     try {
       const raw = localStorage.getItem(demoStorageKey);
@@ -125,5 +135,33 @@ export function useDemoState(onNotice: (message: string) => void) {
     setState(next);
     return persisted;
   }
-  return { state, ready, updateState };
+  // Keep one recoverable snapshot in this tab only. Other tabs receive native
+  // storage events for both keys. Never clear unrelated site or live settings.
+  const backup = useRef<{ workspace: State; measure: string | null } | null>(null);
+  const [resetId, setResetId] = useState(0);
+  function restoreDemo(undo = false) {
+    const raw = localStorage.getItem(demoStorageKey);
+    const measure = localStorage.getItem(measureStorageKey);
+    const before = { workspace: raw ? readDemoState(raw) : current.current, measure };
+    if (measure !== null) readMeasure(measure);
+    const target = undo ? backup.current : { workspace: seed(), measure: null };
+    if (!target) throw new Error("No reset to undo.");
+    const writeMeasure = (value: string | null) => {
+      if (value === null) localStorage.removeItem(measureStorageKey);
+      else localStorage.setItem(measureStorageKey, value);
+    };
+    const next = JSON.stringify(target.workspace);
+    try {
+      writeMeasure(target.measure);
+      localStorage.setItem(demoStorageKey, next);
+    } catch {
+      writeMeasure(measure);
+      throw new Error("Browser storage is unavailable. The demo was not changed.");
+    }
+    backup.current = undo ? null : before;
+    current.current = target.workspace;
+    setState(target.workspace);
+    setResetId(n => n + 1);
+  }
+  return { state, ready, updateState, restoreDemo, resetId };
 }

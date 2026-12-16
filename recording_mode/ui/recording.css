@@ -1,0 +1,24 @@
+.nm-mode-app.rec-stage {
+  --nm-mode-height: 0px;
+}
+.rec-ring {
+  pointer-events: none;
+  position: fixed;
+  z-index: 2147483647;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #c51926;
+  border-radius: 100%;
+  background: rgb(197 25 38 / 9%);
+  animation: rec-pulse 0.46s ease-out forwards;
+}
+@keyframes rec-pulse {
+  from {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.65);
+  }
+}

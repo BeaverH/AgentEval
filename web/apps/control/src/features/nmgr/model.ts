@@ -1,3 +1,4 @@
+import type { EvaluationRequest, ProfileReport } from "./profile-evaluation";
 import { configError, type UnifiedConfig } from "../business-demo/evaluation";
 import { defaultNmgrDemo } from "./mock-data";
 import type { Entity as OperatingProfile } from "../business-demo/model";
@@ -19,6 +20,7 @@ export function roleForOwner(owner: string): Role {
 }
 export const canAuthor = (role: Role) => role === "User";
 export type Run = {
+  profileReport?: ProfileReport;
   evidence?: { source: "NeMo" | "F5"; status: string; results: Array<{ caseId: string; passed: boolean; actualDecision?: string | undefined; reason?: string | undefined; [key: string]: unknown }>; failureReason: string | null };
   tester?: Role;
   configurationRevision?: number;
@@ -40,6 +42,8 @@ export type F5CatalogInfo = {
   packageBindings: Array<{ id: string; version?: string | undefined; enabled?: boolean | undefined }>;
 };
 export type Entity = {
+  evaluationRequest?: EvaluationRequest;
+  activeBindings?: EvaluationRequest["guards"];
   imported?: { remoteId: string; available: boolean; publishedVersion?: string; bindable?: boolean; checkedAt: string; f5?: F5CatalogInfo; policyBindings: Array<{ policyId: string; policyVersion: string; enabledRuleIds: string[]; enabledRails: string[] }> };
   sourcePending?: boolean;
   sourceInstanceId?: string;
@@ -128,6 +132,23 @@ export function hasTechnicalPass(e: Entity): boolean {
       r.tester === "IT Admin",
   );
 }
+export type MockAction = Action | "evaluate";
+export function mockAllowed(e: Entity, action: MockAction, role: Role): boolean {
+  if (action === "evaluate") return e.kind === "Profile" && role === "User" && e.status === "DRAFT" && e.refs.length > 0;
+  if (e.kind === "Profile") {
+    if (action === "test-pass" || action === "test-fail")
+      return role === "IT Admin" && !!e.evaluationRequest && ["TEST READY", "TEST FAILED", "TEST PASSED"].includes(e.status);
+    if (action === "request" || action === "approve") {
+      const run = e.runs[0];
+      return (action === "request" ? role === "User" && e.status === "TEST PASSED"
+        : role === "User Admin" && e.status === "SIGNOFF REQUESTED") &&
+        !!run?.passed && run.tester === "IT Admin" && run.version === e.version &&
+        run.configurationRevision === (e.configurationRevision ?? 0) &&
+        !!run.profileReport?.passed && JSON.stringify(run.profileReport.request) === JSON.stringify(e.evaluationRequest);
+    }
+  }
+  return allowed(e, action, role);
+}
 export function allowed(e: Entity, action: Action, role: Role): boolean {
   switch (action) {
     case "implement":
@@ -190,12 +211,16 @@ export function allowed(e: Entity, action: Action, role: Role): boolean {
       );
   }
 }
-export function transition(
-  state: State,
-  id: string,
-  action: Action,
-  role: Role,
-  options: {
+export function transition(state: State, id: string, action: Action, role: Role, options: TransitionOptions = {}) {
+  return applyTransition(state, id, action, role, options, false);
+}
+export function mockTransition(state: State, id: string, action: MockAction, role: Role, options: TransitionOptions = {}) {
+  return applyTransition(state, id, action, role, options, true);
+}
+type TransitionOptions = {
+    evaluationRequest?: EvaluationRequest;
+    profileReport?: ProfileReport;
+    expectedUpdated?: string;
     dataset?: string;
     cases?: number;
     policies?: string[];
@@ -206,14 +231,41 @@ export function transition(
     approver?: string;
     config?: UnifiedConfig;
     provider?: "NeMo" | "F5";
-  } = {},
+};
+function applyTransition(
+  state: State,
+  id: string,
+  action: MockAction,
+  role: Role,
+  options: TransitionOptions,
+  mock: boolean,
 ): State {
   const current = state.entities.find((e) => e.id === id);
-  if (!current || !allowed(current, action, role))
+  if (!current || !(mock ? mockAllowed(current, action, role) : action !== "evaluate" && allowed(current, action, role)))
     throw new Error(
       "This action is not available for the current role or status.",
     );
   const e: Entity = { ...current, updated: new Date().toISOString() };
+  if (mock && e.kind === "Profile") {
+    if (options.expectedUpdated && current.updated !== options.expectedUpdated)
+      throw new Error("Profile changed. Reopen this action to review the latest version.");
+    if (action === "evaluate") {
+      const request = options.evaluationRequest;
+      if (!request || request.guards.length !== e.refs.length || request.guards.some((g,i) =>
+        g.id !== e.refs[i] || !state.entities.some(x => x.id === g.id && x.kind === "Guardrail" && x.deployed === g.version)))
+        throw new Error("Review the latest deployed Guardrail versions.");
+      e.evaluationRequest = request;
+      e.status = "TEST READY";
+    }
+    if (action === "test-pass" || action === "test-fail") {
+      const report = options.profileReport;
+      if (!report || report.passed !== (action === "test-pass") ||
+          JSON.stringify(report.request) !== JSON.stringify(e.evaluationRequest))
+        throw new Error("Run an evaluation for the current configuration.");
+    }
+    if (action === "approve") e.activeBindings = e.evaluationRequest!.guards;
+    if (action === "reject" || action === "withdraw") delete e.evaluationRequest;
+  }
   if (action === "implement") {
     if (e.kind === "Guardrail" && !options.policies?.length)
       throw new Error("Add at least one implemented policy.");
@@ -250,6 +302,7 @@ export function transition(
     e.runs = [
       {
         id: crypto.randomUUID(),
+        ...(mock && e.kind === "Profile" ? { profileReport: options.profileReport! } : {}),
         tester: role,
         configurationRevision: e.configurationRevision ?? 0,
         version: e.version,
@@ -381,7 +434,7 @@ export function addEntity(state: State, e: Entity, role: Role = "User"): State {
     ],
   };
 }
-export function editEntity(state: State, item: Entity, role: Role): State {
+export function editEntity(state: State, item: Entity, role: Role, preserveMockEvaluation = false): State {
   const current = state.entities.find((e) => e.id === item.id);
   if (
     !current ||
@@ -415,13 +468,22 @@ export function editEntity(state: State, item: Entity, role: Role): State {
     configurationRevision: (current.configurationRevision ?? 0) + 1,
     status: "DRAFT",
   };
+  const metadataOnly = preserveMockEvaluation && current.kind === "Profile" && current.evaluationRequest &&
+    current.unit === saved.unit && current.location === saved.location &&
+    current.attributes.bu === saved.attributes.bu && current.attributes.agent === saved.attributes.agent &&
+    current.attributes.data === saved.attributes.data && current.refs.length === saved.refs.length &&
+    current.refs.every((id, i) => id === saved.refs[i]);
+  if (metadataOnly) {
+    saved.status = current.status;
+    saved.configurationRevision = current.configurationRevision ?? 0;
+  } else delete saved.evaluationRequest;
   delete saved.signedBy;
   return {
     entities: state.entities.map((e) => (e.id === saved.id ? saved : e)),
     audit: [
       {
         ...validated.audit[0]!,
-        action: "requirements updated; evaluation evidence invalidated",
+        action: metadataOnly ? "Profile metadata updated" : "requirements updated; evaluation evidence invalidated",
       },
       ...state.audit,
     ],

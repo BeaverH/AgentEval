@@ -1,3 +1,4 @@
+import { boundGuard } from "./profile-evaluation";
 import { deployedEntity, type State, type Entity, type Role } from "./model";
 import { initializeProfileRuntime, setGuardrailMode, transitionProfile, trafficEvents, profileStages, stageEvents, type GuardrailMode, type ProfileAction } from "../business-demo/profile-runtime";
 import type { Entity as OperatingProfile } from "../business-demo/model";
@@ -5,7 +6,7 @@ import { compactTraces, assertStorageCapacity } from "../business-demo/trace-ret
 
 export function operatingProfile(profile: Entity, state: State, now: number): OperatingProfile {
   const active = deployedEntity(profile);
-  const guards = profile.deployedRefs.map((id) => state.entities.find((item) => item.id === id && item.kind === "Guardrail" && item.deployed !== null)).filter((guard): guard is Entity => !!guard).map(deployedEntity);
+  const guards = profile.deployedRefs.map((id) => state.entities.find((item) => item.id === id && item.kind === "Guardrail" && item.deployed !== null)).filter((guard): guard is Entity => !!guard).map(g => boundGuard(profile, g));
   const preventing = profile.runtime?.modes ? Object.values(profile.runtime.modes).includes("active")
     : profile.runtime ? (profile.runtime.stages?.[0]?.mode ?? (profile.runtime.approval === "approved" ? "active" : "monitoring")) !== "monitoring"
     : profile.mode !== "Pass all";

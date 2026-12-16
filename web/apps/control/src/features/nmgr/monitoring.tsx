@@ -1,3 +1,4 @@
+import { boundGuard } from "./profile-evaluation";
 import { Fragment, useEffect, useState, useRef, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
@@ -38,7 +39,7 @@ export function profileScans(profile: Entity, state: State, snapshotTime = Math.
             : i === 8
               ? "Error"
               : "Passed";
-      const guard = state.entities.map(deployedEntity).find((g) => g.id === id);
+      const guard = state.entities.map(g => boundGuard(profile, g)).find((g) => g.id === id);
       return {
         ...(["Detected", "Blocked"].includes(result) &&
         profile.mode === "Normal"
@@ -165,7 +166,7 @@ export function ProfileMonitoring({
   const rows = profile.deployedRefs
     .map((id) => ({
       id,
-      guard: state.entities.map(deployedEntity).find((e) => e.id === id),
+      guard: state.entities.map(g => boundGuard(profile, g)).find((e) => e.id === id),
       scans: scans.filter((s) => s.guardrail === id),
       ...scanMetrics(scans.filter((s) => s.guardrail === id)),
     }))
